@@ -3,9 +3,9 @@
 
 local return_code="%(?..%{$fg_bold[red]%}%? ↵%{$reset_color%})"
 
-# user@host badge: colored over SSH/mosh or inside a container (incus exec
-# doesn't set SSH_*), color hashed from the hostname. Plain %n locally.
-# Pin a color with HOST_COLOR (0-255), e.g.
+# user@host over SSH/mosh or inside a container (incus exec doesn't set SSH_*);
+# plain %n locally. Also exports HOST_COLOR (hashed from the hostname) for the
+# tmux status-left. Pin it with e.g.
 # `incus config set <ctr> environment.HOST_COLOR=208`.
 _user_host() {
   local remote=$HOST_COLOR
@@ -15,15 +15,16 @@ _user_host() {
     [[ -n $virt && $virt != none ]] && remote=1
   fi
   if [[ -z $remote ]]; then
-    print -rn -- "%F{white}%n%f"
+    MY_USER_HOST="%F{white}%n%f"
     return
   fi
 
   local -a palette=(39 45 51 75 81 87 82 118 154 190 226 220 214 208 209 203 198 201 207 213 171 177 141 147 123 159 121 156 192 228 216 210)
-  local color=${HOST_COLOR:-${palette[$(( $(print -rn -- ${HOST%%.*} | cksum | cut -d' ' -f1) % ${#palette} + 1 ))]}}
-  print -rn -- "%K{$color}%F{16}%B %n@%m %b%f%k"
+  # Exported so tmux.conf can color status-left to match.
+  export HOST_COLOR=${HOST_COLOR:-${palette[$(( $(print -rn -- ${HOST%%.*} | cksum | cut -d' ' -f1) % ${#palette} + 1 ))]}}
+  MY_USER_HOST="%F{white}%n@%m%f"
 }
-MY_USER_HOST="$(_user_host)"
+_user_host
 
 # Unused –
 function get_git_branch {
