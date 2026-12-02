@@ -3,11 +3,27 @@
 
 local return_code="%(?..%{$fg_bold[red]%}%? ↵%{$reset_color%})"
 
-my_host() {
-  if [[ -n "$SSH_CLIENT" ]]; then
-    print -n "@%m"
+# user@host badge: colored over SSH/mosh or inside a container (incus exec
+# doesn't set SSH_*), color hashed from the hostname. Plain %n locally.
+# Pin a color with HOST_COLOR (0-255), e.g.
+# `incus config set <ctr> environment.HOST_COLOR=208`.
+_user_host() {
+  local remote=$HOST_COLOR
+  [[ -n "$SSH_CONNECTION$SSH_CLIENT" || -e /dev/incus/sock || -e /dev/lxd/sock || -e /run/host/container-manager ]] && remote=1
+  if [[ -z $remote ]]; then
+    local virt=$(systemd-detect-virt -c 2>/dev/null)
+    [[ -n $virt && $virt != none ]] && remote=1
   fi
+  if [[ -z $remote ]]; then
+    print -rn -- "%F{white}%n%f"
+    return
+  fi
+
+  local -a palette=(39 45 51 75 81 87 82 118 154 190 226 220 214 208 209 203 198 201 207 213 171 177 141 147 123 159 121 156 192 228 216 210)
+  local color=${HOST_COLOR:-${palette[$(( $(print -rn -- ${HOST%%.*} | cksum | cut -d' ' -f1) % ${#palette} + 1 ))]}}
+  print -rn -- "%K{$color}%F{16}%B %n@%m %b%f%k"
 }
+MY_USER_HOST="$(_user_host)"
 
 # Unused –
 function get_git_branch {
@@ -50,6 +66,6 @@ ZSH_THEME_GIT_PROMPT_RENAMED="%{$fg_bold[red]%}➜%{$reset_color%}"
 ZSH_THEME_GIT_PROMPT_UNMERGED="%{$fg_bold[red]%}═%{$reset_color%}"
 ZSH_THEME_GIT_PROMPT_UNTRACKED="%{$fg_bold[red]%}✭%{$reset_color%}"
 
-PROMPT='%{$fg[white]%}%n$(my_host)%{$reset_color%} %{$fg_bold[blue]%}%4~%{$reset_color%} $(git_prompt_info)$(git_prompt_status)$(parse_git_unpushed)%{$reset_color%}
+PROMPT='${MY_USER_HOST} %{$fg_bold[blue]%}%4~%{$reset_color%} $(git_prompt_info)$(git_prompt_status)$(parse_git_unpushed)%{$reset_color%}
 $ '
 RPS1="${return_code}"
